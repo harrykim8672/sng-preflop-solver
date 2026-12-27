@@ -58,7 +58,11 @@ Other commands:
 | `python -m pytest` | Run the automated checks. |
 | `git subtree push --prefix viewer origin gh-pages` | Publish the `viewer` folder (the online page is served from the `gh-pages` branch). Commit first. |
 
-For large runs use the notebooks on Google Colab: `01` builds the outcome tables, `02` solves a library, `03` solves one exact setup that the viewer can open with **Open solution file**.
+For large runs use the notebooks on Google Colab (each link opens the notebook there):
+
+- [01 · build the outcome tables](https://colab.research.google.com/github/harrykim8672/sng-preflop-solver/blob/main/notebooks/01_build_equity_tables.ipynb) (run once, first)
+- [02 · solve a library](https://colab.research.google.com/github/harrykim8672/sng-preflop-solver/blob/main/notebooks/02_solve_library.ipynb)
+- [03 · solve one exact setup](https://colab.research.google.com/github/harrykim8672/sng-preflop-solver/blob/main/notebooks/03_solve_one.ipynb), which the viewer can open with **Open solution file**
 
 ## How it works
 
