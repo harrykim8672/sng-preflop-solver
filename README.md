@@ -16,6 +16,10 @@ You enter each player's stack and see, for every decision, how often each starti
 
 ## Look at the charts
 
+Online: <https://harrykim8672.github.io/sng-preflop-solver/>
+
+Or on your own computer:
+
 ```
 cd viewer
 python3 -m http.server 8000
@@ -52,6 +56,7 @@ Other commands:
 | `python -m solver.validate --stacks 10,10,10,10` | Check a solution against millions of really dealt hands. For setups deep enough to see flops add `--check-down`. |
 | `python -m solver.calibrate --targets tables/calibration_targets.json --report` | Compare the postflop model with reference frequencies (`--fit` adjusts it). |
 | `python -m pytest` | Run the automated checks. |
+| `git subtree push --prefix viewer origin gh-pages` | Publish the `viewer` folder (the online page is served from the `gh-pages` branch). Commit first. |
 
 For large runs use the notebooks on Google Colab: `01` builds the outcome tables, `02` solves a library, `03` solves one exact setup that the viewer can open with **Open solution file**.
 
