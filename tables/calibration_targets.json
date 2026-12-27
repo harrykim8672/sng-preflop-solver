@@ -1,0 +1,15 @@
+{
+  "note": "ROUGH starting references, written from general knowledge of published 6-max cash solutions (100bb, raked, 2.5x opens). They are NOT exact for this format (no rake, no antes, 4 players). Replace them with frequencies read from a solver you trust (for example GTO Wizard chip-EV charts for CO, BTN, SB and BB) before treating the fit as a calibration.",
+  "targets": [
+    {"stacks": [100, 100, 100, 100], "line": [], "action": "raise", "freq": 0.28, "note": "CO opens"},
+    {"stacks": [100, 100, 100, 100], "line": ["fold"], "action": "raise", "freq": 0.44, "note": "BTN opens after CO folds"},
+    {"stacks": [100, 100, 100, 100], "line": ["fold", "fold"], "action": "fold", "freq": 0.45, "note": "SB folds when folded to"},
+    {"stacks": [100, 100, 100, 100], "line": ["fold", "raise", "fold"], "action": "fold", "freq": 0.38, "note": "BB folds to a BTN open"},
+    {"stacks": [100, 100, 100, 100], "line": ["fold", "raise", "fold"], "action": "raise", "freq": 0.14, "note": "BB 3-bets a BTN open"},
+    {"stacks": [100, 100, 100, 100], "line": ["raise", "fold", "fold"], "action": "fold", "freq": 0.50, "note": "BB folds to a CO open"},
+    {"stacks": [100, 100, 100, 100], "line": ["raise"], "action": "fold", "freq": 0.80, "note": "BTN folds to a CO open"},
+    {"stacks": [100, 100, 100, 100], "line": ["raise"], "action": "raise", "freq": 0.09, "note": "BTN 3-bets a CO open"},
+    {"stacks": [25, 25], "line": [], "action": "fold", "freq": 0.12, "note": "SB folds heads-up at 25bb"},
+    {"stacks": [25, 25], "line": ["raise"], "action": "fold", "freq": 0.27, "note": "BB folds to a 2.5x raise heads-up at 25bb"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "position": 0.38,
+  "suited": 0.24,
+  "connected": 0.06,
+  "high": 0.34,
+  "pair": 0.22,
+  "offsuit_base": -0.14,
+  "spr_half": 3.0
+}

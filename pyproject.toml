@@ -1,0 +1,17 @@
+[project]
+name = "sng-preflop-solver"
+version = "0.1.0"
+description = "Preflop ICM solver for a 4-player sit-and-go (points 50/30/20/0)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: long-running checks (deselect with -m 'not slow')"]
+
+[tool.setuptools.packages.find]
+include = ["solver*"]

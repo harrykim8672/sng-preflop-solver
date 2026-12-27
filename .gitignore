@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# large generated equity tables (rebuilt by notebooks/01 or solver.equity)
+tables/j3_sorted*.npz
+tables/j3t_cache.npy
+# raw solver outputs before export
+runs/
