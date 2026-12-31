@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sit-and-go preflop solver</title>
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Sit-and-go preflop solver</h1>
+      <p class="sub">4-player format · points 50 / 30 / 20 / 0 · strategies maximise expected points, not chips</p>
+    </div>
+    <button id="theme" class="ghost" type="button">Dark theme</button>
+  </header>
+
+  <form id="setup" class="setup" autocomplete="off">
+    <label class="field">
+      <span>Players left</span>
+      <select id="players">
+        <option value="4">4</option>
+        <option value="3">3</option>
+        <option value="2">2</option>
+      </select>
+    </label>
+    <div id="stack-fields" class="stack-fields"></div>
+    <button type="submit" class="primary">Show charts</button>
+    <label class="ghost file-button">Open solution file<input type="file" id="file" accept=".json,.gz,application/json,application/gzip" hidden></label>
+  </form>
+  <p id="match" class="match" role="status" aria-live="polite"></p>
+
+  <main class="layout">
+    <section class="card chart-card" aria-label="Strategy">
+      <nav id="path" class="path" aria-label="Action so far"></nav>
+      <div id="seats" class="seats"></div>
+
+      <div id="decision" hidden>
+        <div class="decision-head">
+          <h2 id="who"></h2>
+          <div class="view-toggle" role="group" aria-label="View">
+            <button type="button" id="view-chart" aria-pressed="true">Chart</button>
+            <button type="button" id="view-table" aria-pressed="false">Table</button>
+          </div>
+        </div>
+        <div id="mix" class="mix" role="img"></div>
+        <p class="hint">Choose an action to see how the next player responds.</p>
+        <div id="actions" class="actions"></div>
+        <div id="grid" class="grid" role="grid" aria-label="Strategy by starting hand" tabindex="0"></div>
+        <div id="table-wrap" class="table-wrap" hidden>
+          <table id="table" class="data"></table>
+        </div>
+      </div>
+
+      <div id="end" class="end" hidden>
+        <h2 id="end-title">The hand ends here</h2>
+        <p id="end-text"></p>
+        <button type="button" id="end-back" class="ghost">Back one step</button>
+      </div>
+
+      <p id="empty" class="empty" hidden></p>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Points</h2>
+        <p class="note" id="points-note"></p>
+        <table id="points" class="data"></table>
+      </section>
+
+      <section class="card">
+        <h2>Risk premium</h2>
+        <p class="note">Equity the row player needs to play an all-in against the column player, for the stacks you entered. In a cash game it would be 50%.</p>
+        <table id="risk" class="data"></table>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary>How to read this</summary>
+          <ul class="help">
+            <li>Each square is a starting hand. Suited hands are above the diagonal, offsuit hands below it, pairs on it.</li>
+            <li>The colours show how often the hand takes each action. A square that is partly empty from the top is a hand the player rarely holds at this point.</li>
+            <li>Hover or tap a hand for exact percentages and the expected points of each action.</li>
+            <li>Stacks you type are matched to the nearest solved setup. The line under the form says which one is shown.</li>
+            <li><strong>Accuracy.</strong> "Shove/fold" setups are essentially exact for a game where the only options are fold, call and all-in. Deeper setups use a model of postflop play and are approximate, most of all for calling and limping.</li>
+            <li><strong>Later hands.</strong> Setups marked "Later hands counted" value each outcome by what the stacks and seats are worth over the following hands, assuming the blinds stay the same. Short stacks shove wider than plain ICM says, because the blinds are about to reach them.</li>
+            <li>Folded players' cards are treated as unknown, and bet sizes come from a fixed menu.</li>
+            <li>Betting lines that come up in fewer than 1 hand in 10,000 have no chart.</li>
+          </ul>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+</div>
+<script type="module" src="app.js?v=2"></script>
+</body>
+</html>
