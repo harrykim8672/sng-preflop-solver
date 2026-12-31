@@ -19,7 +19,9 @@ grid points are interpolated on a log scale.
 from __future__ import annotations
 
 import itertools
+import os
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -68,6 +70,7 @@ class ValueGrid:
         self.log_axes = np.log(self.axes)
         self.payouts = tuple(float(p) for p in payouts)
         self.depth = depth          # hands of look-ahead the corrections contain
+        self.last_change = float("inf")     # most any correction moved in the latest damped sweep
         g = len(self.axes)
         self.delta = {n: np.zeros((g,) * n + (n,)) for n in (2, 3, 4)}
 
@@ -107,13 +110,18 @@ class ValueGrid:
     def save(self, path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(path, axes=self.axes, payouts=np.array(self.payouts), depth=self.depth,
-                 **{f"delta{n}": d for n, d in self.delta.items()})
+        # Written under another name and renamed, so a stop mid-write cannot damage the saved grid.
+        partial = path.with_name(path.name + ".partial.npz")
+        np.savez(partial, axes=self.axes, payouts=np.array(self.payouts), depth=self.depth,
+                 last_change=self.last_change, **{f"delta{n}": d for n, d in self.delta.items()})
+        os.replace(partial, path)
 
     @classmethod
     def load(cls, path) -> "ValueGrid":
         data = np.load(path)
         grid = cls(data["axes"], payouts=tuple(data["payouts"]), depth=int(data["depth"]))
+        if "last_change" in data.files:
+            grid.last_change = float(data["last_change"])
         for n in (2, 3, 4):
             grid.delta[n] = data[f"delta{n}"]
         return grid
@@ -271,6 +279,29 @@ def default_grid(table_dir=None) -> ValueGrid | None:
     return ValueGrid.load(path) if path.exists() else None
 
 
+def saved_grid(path, axes, sweeps: int, stop: float, log=print) -> tuple[ValueGrid | None, bool]:
+    """The saved grid a run can continue from, and whether it is already finished.
+
+    Returns (None, False) when there is no usable file: none saved, other stack values,
+    or a file that cannot be read. A grid is finished when it has ``sweeps`` damped sweeps
+    after the first one, or when its latest sweep moved every correction by less than ``stop``.
+    """
+    path = Path(path)
+    if not path.exists():
+        return None, False
+    try:
+        grid = ValueGrid.load(path)
+    except (OSError, EOFError, ValueError, KeyError, zipfile.BadZipFile):
+        if log:
+            log("the saved grid could not be read (a stop cut it off mid-write); starting again")
+        return None, False
+    if not (np.array_equal(grid.axes, np.asarray(axes, dtype=np.float64)) and grid.depth > 0):
+        if log:
+            log("the saved grid uses different stack values; starting again")
+        return None, False
+    return grid, grid.depth >= sweeps + 1 or grid.last_change < stop
+
+
 def export_library(grid: ValueGrid, tables: Tables, out_dir, batch: int = 64, deep_batch: int = 16,
                    iters: int = 300, deep_iters: int = 400, force: bool = False, log=print) -> None:
     """Solve every setup on the grid against the grid's values and write it for the viewer.
@@ -324,12 +355,12 @@ def main(argv=None):
     axes = [float(v) for v in args.axes.split(",")]
     tables = Tables(args.device, model=load_model())
     started = time.time()
-    saved = ValueGrid.load(args.grid_out) if args.resume and Path(args.grid_out).exists() else None
-    if saved is not None and not (np.array_equal(saved.axes, np.asarray(axes)) and saved.depth > 0):
-        print("the saved grid uses different stack values; starting again", flush=True)
-        saved = None
+    saved, finished = None, False
+    if args.resume:
+        saved, finished = saved_grid(args.grid_out, axes, args.sweeps, args.stop,
+                                     log=lambda text: print(text, flush=True))
 
-    if saved is not None and saved.depth >= args.sweeps + 1:
+    if finished:
         grid = saved
         print(f"the saved grid already has {saved.depth} sweeps; none left to run", flush=True)
     else:
@@ -350,9 +381,10 @@ def main(argv=None):
             warmup = False
         while run.sweeps_done < args.sweeps + 1:
             change = run.sweep(args.first_iters if warmup else args.sweep_iters, damping=0.5)
+            run.grid.last_change = max(change.values())
             warmup = False
             run.grid.save(args.grid_out)
-            if max(change.values()) < args.stop:
+            if run.grid.last_change < args.stop:
                 break
         grid = run.grid
         print(f"saved {args.grid_out}  (total {time.time() - started:.0f}s)", flush=True)

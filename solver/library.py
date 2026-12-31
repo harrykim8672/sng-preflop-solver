@@ -31,12 +31,11 @@ import torch
 from .cfr import Solver
 from .config import DEFAULT_PAYOUTS, Setup
 from .equity import default_device
-from .export import LIBRARY_MIN_REACH, compact_library, read_solution, solution_file, write_index, write_solution
+from .export import (INDEX_KEYS, LIBRARY_MIN_REACH, UNREADABLE, compact_library, read_solution, solution_file,
+                     write_index, write_solution)
 from .future import default_grid, lookahead_tables
 from .solve import default_tables
 from .tree import build_tree, pick_template
-
-INDEX_KEYS = ("id", "players", "stacks", "tier", "template", "lookahead")
 
 
 def parse_stack_list(text: str) -> list[tuple[float, ...]]:
@@ -72,7 +71,8 @@ def solve_library(stack_list, out_dir, device: str | None = None, payouts=DEFAUL
     """Solve every setup in ``stack_list`` and write it to ``out_dir``. Returns the index entries.
 
     A setup is skipped when its file exists and was solved with the same tree template
-    and the same kind of end-point values, unless ``force`` is set. ``batch`` setups with
+    and the same kind of end-point values, unless ``force`` is set. A file that cannot be
+    read (a stop cut it off while it was being written) is solved again. ``batch`` setups with
     the same number of players are solved together; a batch runs until its worst setup
     meets ``target`` or ``max_iters`` is reached.
 
@@ -84,16 +84,26 @@ def solve_library(stack_list, out_dir, device: str | None = None, payouts=DEFAUL
     tables = tables or default_tables(device or default_device())
     if grid == "auto":
         grid = default_grid()
-    entries, todo = [], []
+    for leftover in out_dir.glob("*.partial"):       # a write that a stop interrupted
+        leftover.unlink(missing_ok=True)
+    entries, todo, cut_off = [], [], 0
     for stacks in stack_list:
         setup = Setup(stacks_bb=tuple(stacks), payouts=payouts, template=template)
         path = solution_file(out_dir, setup)
         if path is not None and not force:
-            data = read_solution(path)
-            if data.get("template") == pick_template(setup).name and bool(data.get("lookahead")) == (grid is not None):
+            try:
+                data = read_solution(path)
+                done = (data.get("template") == pick_template(setup).name
+                        and bool(data.get("lookahead")) == (grid is not None))
+            except (*UNREADABLE, AttributeError):
+                done, cut_off = False, cut_off + 1
+            if done:
                 entries.append({k: data.get(k) for k in INDEX_KEYS})
                 continue
         todo.append(setup)
+    if log and cut_off:
+        log(f"{cut_off} file{'' if cut_off == 1 else 's'} could not be read (cut off mid-write by a stop) "
+            "and will be solved again")
     if log and len(todo) < len(stack_list):
         log(f"{len(stack_list) - len(todo)} of {len(stack_list)} setups already solved; {len(todo)} to go")
 

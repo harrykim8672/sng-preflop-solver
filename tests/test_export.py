@@ -7,8 +7,8 @@ import torch
 
 from solver import cards, equity
 from solver.config import Setup
-from solver.export import (EV_MISSING, compact_library, read_solution, setup_id, solution_file, solution_to_dict,
-                           trim_rare_lines, write_index, write_solution)
+from solver.export import (EV_MISSING, compact_library, entries_from_files, read_solution, setup_id, solution_file,
+                           solution_to_dict, trim_rare_lines, write_index, write_solution)
 from solver.tree import JAMFOLD, build_tree
 
 have_e2 = (equity.TABLE_DIR / equity.E2_FILE).exists()
@@ -150,3 +150,39 @@ def test_library_solves_in_batches_and_skips_what_is_done(tmp_path):
     lines.clear()
     again = solve_library(stacks, tmp_path, tables=tables, grid=None, batch=2, log=lines.append)
     assert len(again) == 3 and lines == ["3 of 3 setups already solved; 0 to go"]
+
+
+def test_index_is_rebuilt_when_a_stop_cut_it_off(solution, tmp_path):
+    entry = write_solution(solution, tmp_path, compress=True)
+    write_index([entry], tmp_path)
+    assert not list(tmp_path.glob("*.partial"))                      # written whole: no leftover
+    index = tmp_path / "index.json"
+    index.write_bytes(index.read_bytes()[:40])                       # half an index
+    (tmp_path / "2p-3-3.json.gz").write_bytes(b"\x1f\x8b half a file")
+    assert list(entries_from_files(tmp_path)) == ["2p-10-10"]        # the damaged file is left out
+    write_index([], tmp_path)
+    assert json.loads(index.read_text())["setups"] == [entry]
+
+
+def test_library_solves_again_what_a_stop_cut_off(tmp_path):
+    from solver.cfr import Tables
+    from solver.library import solve_library
+
+    torch.set_grad_enabled(False)
+    tables = Tables("cpu")
+    stacks = [(7, 7), (5, 11)]
+    solve_library(stacks, tmp_path, tables=tables, grid=None, batch=2, max_iters=100, target=0.001, log=None)
+    cut = tmp_path / "2p-7-7.json.gz"
+    whole = cut.read_bytes()
+    cut.write_bytes(whole[: len(whole) // 2])                        # stopped in the middle of this file
+    (tmp_path / "2p-5-11.json.gz.partial").write_bytes(b"left behind")
+
+    lines = []
+    entries = solve_library(stacks, tmp_path, tables=tables, grid=None, batch=2, max_iters=100, target=0.001,
+                            log=lines.append)
+    assert lines[0].startswith("1 file could not be read")
+    assert lines[1] == "1 of 2 setups already solved; 1 to go"
+    assert sorted(e["id"] for e in entries) == ["2p-5-11", "2p-7-7"]
+    assert read_solution(cut)["id"] == "2p-7-7"                      # whole again
+    assert not list(tmp_path.glob("*.partial"))
+    assert len(json.loads((tmp_path / "index.json").read_text())["setups"]) == 2

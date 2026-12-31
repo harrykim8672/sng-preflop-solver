@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from solver.config import Setup
-from solver.future import ValueGrid, lookahead_tables, next_hand_order
+from solver.future import ValueGrid, lookahead_tables, next_hand_order, saved_grid
 from solver.icm import icm
 from solver.terminal import terminal_tables
 from solver.tree import PUSHFOLD, build_tree
@@ -61,6 +61,38 @@ def test_grid_round_trips_through_a_file(tmp_path):
     back = ValueGrid.load(tmp_path / "grid.npz")
     assert back.depth == 5 and list(back.axes) == [2, 8, 32]
     assert back.delta[4][0, 1, 2, 1] == pytest.approx([0.1, 0.2, -0.1, -0.2])
+
+
+def test_saved_grid_tells_a_run_where_to_continue(tmp_path):
+    path = tmp_path / "grid.npz"
+    assert saved_grid(path, [2, 8, 32], sweeps=16, stop=0.02, log=None) == (None, False)      # nothing saved
+
+    grid = ValueGrid([2, 8, 32], depth=5)
+    grid.save(path)
+    assert not list(tmp_path.glob("*.partial*"))                     # written whole: no leftover
+    back, finished = saved_grid(path, [2, 8, 32], sweeps=16, stop=0.02, log=None)
+    assert back.depth == 5 and not finished                          # sweeps left to run
+    assert saved_grid(path, [2, 8, 32], sweeps=4, stop=0.02, log=None)[1]                      # all sweeps done
+    assert saved_grid(path, [2, 8, 40], sweeps=16, stop=0.02, log=None) == (None, False)      # other stack values
+
+    grid.last_change = 0.01                                          # the sweeps settled early
+    grid.save(path)
+    back, finished = saved_grid(path, [2, 8, 32], sweeps=16, stop=0.02, log=None)
+    assert back.last_change == pytest.approx(0.01) and finished
+    assert not saved_grid(path, [2, 8, 32], sweeps=16, stop=0.005, log=None)[1]                # a stricter stop goes on
+
+    # A grid saved before the change was recorded still loads, as not settled.
+    np.savez(path, axes=grid.axes, payouts=np.array(grid.payouts), depth=5,
+             **{f"delta{n}": d for n, d in grid.delta.items()})
+    back, finished = saved_grid(path, [2, 8, 32], sweeps=16, stop=0.02, log=None)
+    assert back.depth == 5 and back.last_change == float("inf") and not finished
+
+    # A file that a stop cut off mid-write is reported and not used.
+    whole = path.read_bytes()
+    path.write_bytes(whole[: len(whole) // 2])
+    lines = []
+    assert saved_grid(path, [2, 8, 32], sweeps=16, stop=0.02, log=lines.append) == (None, False)
+    assert "could not be read" in lines[0]
 
 
 def test_lookahead_with_empty_grid_is_plain_icm():

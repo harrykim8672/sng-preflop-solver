@@ -16,6 +16,8 @@ from __future__ import annotations
 import base64
 import gzip
 import json
+import os
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +30,9 @@ FORMAT_VERSION = 1
 EV_MISSING = 65535
 # Libraries leave out the detail of decisions reached in fewer than 1 hand in 10,000.
 LIBRARY_MIN_REACH = 1e-4
+INDEX_KEYS = ("id", "players", "stacks", "tier", "template", "lookahead")
+# What reading a file raises when a stop cut it off while it was being written.
+UNREADABLE = (OSError, EOFError, ValueError, zlib.error)
 
 
 def setup_id(setup: Setup) -> str:
@@ -200,12 +205,19 @@ def read_solution(path) -> dict:
     return json.loads(raw)
 
 
+def write_whole(path: Path, content: bytes) -> None:
+    """Write a file under another name and rename it, so a stop mid-write leaves no half-written file."""
+    partial = path.with_name(path.name + ".partial")
+    partial.write_bytes(content)
+    os.replace(partial, path)
+
+
 def _write_data(data: dict, out_dir: Path, compress: bool) -> Path:
     text = json.dumps(data, separators=(",", ":")).encode()
     plain, packed = out_dir / f"{data['id']}.json", out_dir / f"{data['id']}.json.gz"
     path, other = (packed, plain) if compress else (plain, packed)
     # mtime=0 keeps the bytes identical from run to run, so unchanged setups do not show up as changes.
-    path.write_bytes(gzip.compress(text, 9, mtime=0) if compress else text)
+    write_whole(path, gzip.compress(text, 9, mtime=0) if compress else text)
     other.unlink(missing_ok=True)
     return path
 
@@ -248,10 +260,28 @@ def write_index(entries: list[dict], out_dir, payouts=None, note: str = "") -> N
     path = out_dir / "index.json"
     merged = {}
     if path.exists():
-        merged = {e["id"]: e for e in json.loads(path.read_text()).get("setups", [])}
+        try:
+            merged = {e["id"]: e for e in json.loads(path.read_text()).get("setups", [])}
+        except (*UNREADABLE, KeyError, TypeError, AttributeError):
+            merged = entries_from_files(out_dir)       # the index was cut off mid-write
     merged.update({e["id"]: e for e in entries})
     setups = sorted(merged.values(), key=lambda e: (-e["players"], e["stacks"]))
     index = {"version": FORMAT_VERSION, "note": note, "setups": setups}
     if payouts is not None:
         index["payouts"] = list(payouts)
-    path.write_text(json.dumps(index, separators=(",", ":")))
+    write_whole(path, json.dumps(index, separators=(",", ":")).encode())
+
+
+def entries_from_files(out_dir) -> dict:
+    """Index entries by id, read back from the solution files in ``out_dir``. Unreadable files are left out."""
+    out_dir = Path(out_dir)
+    entries = {}
+    for path in sorted(out_dir.glob("*.json")) + sorted(out_dir.glob("*.json.gz")):
+        if path.name == "index.json":
+            continue
+        try:
+            data = read_solution(path)
+            entries[data["id"]] = {k: data.get(k) for k in INDEX_KEYS}
+        except (*UNREADABLE, KeyError, TypeError, AttributeError):
+            continue
+    return entries
