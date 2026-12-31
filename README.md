@@ -9,7 +9,7 @@ You enter each player's stack and see, for every decision, how often each starti
 | Folder | What it is |
 |---|---|
 | `solver/` | The solver (Python, PyTorch). |
-| `viewer/` | A static web page that shows solved setups. `viewer/data/` holds one compressed file per setup. |
+| `viewer/` | A static web page that shows solved setups. It reads one compressed file per setup from `viewer/data/`. Those files are not in the main branch (see below). |
 | `notebooks/` | Three Google Colab notebooks for the heavy computing. |
 | `tables/` | Precomputed all-in outcome tables and the look-ahead values. |
 | `tests/` | Automated checks. |
@@ -26,6 +26,13 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000>. The page must be served this way; opening `index.html` directly does not load the data.
+
+The chart files are several hundred megabytes, so they are kept only in the `gh-pages` branch, which is what the online page is served from. To get them for the page on your own computer:
+
+```
+git fetch --depth 1 origin gh-pages
+git archive FETCH_HEAD data | tar -x -C viewer
+```
 
 Type the stacks (in big blinds) and press **Show charts**. The page shows the nearest solved setup and says which one it is. Click an action to follow the hand to the next player's decision. Hover or tap a hand for exact percentages and the expected points of each action.
 
@@ -56,7 +63,7 @@ Other commands:
 | `python -m solver.validate --stacks 10,10,10,10` | Check a solution against millions of really dealt hands. For setups deep enough to see flops add `--check-down`. |
 | `python -m solver.calibrate --targets tables/calibration_targets.json --report` | Compare the postflop model with reference frequencies (`--fit` adjusts it). |
 | `python -m pytest` | Run the automated checks. |
-| `git subtree push --prefix viewer origin gh-pages` | Publish the `viewer` folder (the online page is served from the `gh-pages` branch). Commit first. |
+| `python -m solver.publish` | Publish the `viewer` folder, chart files included: the `gh-pages` branch, which the online page is served from, is replaced by it. `--dry-run` prepares everything and uploads nothing. |
 
 For large runs use the notebooks on Google Colab (each link opens the notebook there):
 

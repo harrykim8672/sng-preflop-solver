@@ -8,3 +8,5 @@ tables/j3_sorted*.npz
 tables/j3t_cache.npy
 # raw solver outputs before export
 runs/
+# the chart library: published to the gh-pages branch by solver.publish, not kept in main
+viewer/data/
